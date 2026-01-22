@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>PendlerPro XXL 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: sans-serif; -webkit-tap-highlight-color: transparent; }
+        .is-booked { background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%) !important; color: white !important; }
+        .is-urlaub { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important; color: white !important; }
+        .is-krank { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important; color: white !important; }
+        .is-selected, .is-today { border: 10px solid #2563eb !important; transform: scale(0.98); }
+        .is-sunday { color: #ef4444 !important; background-color: #fef2f2 !important; }
+        .cal-day { height: 100px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 2rem; font-weight: 800; border-radius: 1.5rem; transition: all 0.1s ease; background-color: white; border: 4px solid #f1f5f9; position: relative; }
+        .day-label { font-size: 0.55rem; line-height: 1.1; font-weight: 900; text-transform: uppercase; font-style: italic; text-align: center; margin-top: 2px; }
+        .input-field { width: 100%; padding: 1rem; border-radius: 1rem; border: 4px solid #f1f5f9; font-weight: 700; font-size: 1.2rem; margin-top: 0.5rem; }
+        
+        /* Modal für Urlaub/Krank */
+        #special-menu { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+    </style>
+</head>
+<body class="bg-slate-100 pb-20">
+
+    <header class="fixed top-0 w-full z-50 bg-white border-b-8 border-slate-200 flex">
+        <button onclick="showView('main')" id="nav-main" class="flex-1 py-6 text-2xl font-black bg-green-500 text-white uppercase italic">Übersicht</button>
+        <button onclick="showView('settings')" id="nav-settings" class="flex-1 py-6 text-2xl font-black text-slate-400 bg-white uppercase italic">Einstellung</button>
+    </header>
+
+    <main class="mt-32 px-4 max-w-xl mx-auto">
+        <div id="view-main"><div id="colleague-list" class="space-y-6"></div></div>
+        <div id="view-settings" class="hidden space-y-8 pb-20">
+            <div class="bg-white p-8 rounded-[3rem] shadow-xl border-4 border-slate-200">
+                <h3 class="text-3xl font-black uppercase italic text-slate-800 mb-4 text-center">📍 Meine Start-Adresse</h3>
+                <input type="text" id="start-addr" class="input-field" onchange="save()">
+            </div>
+            <div id="passengers-list" class="space-y-6"></div>
+            <button onclick="addPassenger()" class="w-full py-8 bg-blue-600 text-white rounded-[3rem] font-black text-3xl shadow-2xl border-b-[10px] border-blue-800 uppercase italic">+ Neuer Mitfahrer</button>
+        </div>
+    </main>
+
+    <div id="special-menu" onclick="this.style.display='none'">
+        <div class="bg-white w-full max-w-sm rounded-[3rem] p-8 space-y-6" onclick="event.stopPropagation()">
+            <h4 class="text-center font-black text-2xl uppercase italic text-slate-500">Besonderer Eintrag</h4>
+            <button onclick="bookRide('Urlaub', 0); document.getElementById('special-menu').style.display='none'" class="w-full py-8 bg-blue-500 text-white rounded-3xl font-black text-3xl uppercase italic shadow-lg border-b-8 border-blue-700">🏝️ Urlaub</button>
+            <button onclick="bookRide('Krank', 0); document.getElementById('special-menu').style.display='none'" class="w-full py-8 bg-amber-500 text-white rounded-3xl font-black text-3xl uppercase italic shadow-lg border-b-8 border-amber-700">🤒 Krank</button>
+            <button onclick="document.getElementById('special-menu').style.display='none'" class="w-full py-4 text-slate-400 font-bold uppercase">Abbrechen</button>
+        </div>
+    </div>
+
+    <div id="calendar-modal" class="fixed inset-0 bg-white z-[100] hidden flex flex-col overflow-y-auto">
+        <div class="p-6 border-b-8 border-slate-100 flex flex-col items-center sticky top-0 bg-white z-20">
+            <div class="w-full flex justify-start mb-2">
+                <button onclick="closeCalendar()" class="bg-slate-900 text-white px-8 py-4 rounded-[1.5rem] font-black text-xl italic uppercase">✕ Zu</button>
+            </div>
+            <h2 id="cal-user-title" class="text-5xl font-black text-green-600 uppercase italic text-center">NAME</h2>
+        </div>
+
+        <div class="bg-slate-50">
+            <div class="flex items-center justify-between p-8 border-b">
+                <button onclick="changeMonth(-1)" class="w-20 h-20 bg-white shadow rounded-full text-4xl font-black">◀</button>
+                <b id="cal-month-title" class="text-4xl font-black text-slate-800 uppercase">Januar 2026</b>
+                <button onclick="changeMonth(1)" class="w-20 h-20 bg-white shadow rounded-full text-4xl font-black">▶</button>
+            </div>
+            <div class="grid grid-cols-7 text-center font-black text-sm text-slate-400 py-4">
+                <div>MO</div><div>DI</div><div>MI</div><div>DO</div><div>FR</div><div>SA</div><div class="text-red-500">SO</div>
+            </div>
+            <div id="cal-grid" class="grid grid-cols-7 p-4 gap-3 bg-slate-100"></div>
+        </div>
+
+        <div class="p-8 bg-white border-t-[12px] border-slate-100 space-y-4">
+            <div id="sel-date-text" class="text-center font-black text-3xl text-blue-600 italic uppercase">Tag wählen</div>
+            <div class="grid grid-cols-2 gap-4">
+                <button onclick="bookRide('Hinfahrt', 2.5)" class="py-10 bg-green-500 text-white rounded-[2.5rem] font-black text-3xl shadow-xl border-b-[8px] border-green-700 uppercase italic">Hinfahrt</button>
+                <button onclick="bookRide('Rückfahrt', 2.5)" class="py-10 bg-green-600 text-white rounded-[2.5rem] font-black text-3xl shadow-xl border-b-[8px] border-green-800 uppercase italic">Rückfahrt</button>
+            </div>
+            <button onclick="bookRide('Hinfahrt & Rückfahrt', 5.0)" class="w-full py-12 bg-slate-900 text-white rounded-[3.5rem] font-black text-4xl shadow-xl border-b-[10px] border-black uppercase italic text-center">Hinfahrt & Rückfahrt</button>
+            <button onclick="sendWAFromCalendar()" class="w-full py-10 bg-[#25D366] text-white rounded-[3rem] font-black text-3xl shadow-2xl border-b-[10px] border-green-700 flex items-center justify-center gap-4 italic uppercase"><span>Rechnung senden</span> 📱</button>
+            <button onclick="bookRide(null, 0)" class="w-full py-6 bg-red-600 text-white rounded-[2.5rem] font-black text-2xl shadow-xl border-b-[8px] border-red-800 uppercase italic">Löschen</button>
+        </div>
+    </div>
+
+    <script>
+        let config = JSON.parse(localStorage.getItem('pendler_cfg_2026')) || { startAddr: "", targetAddr: "", passengers: [], history: [] };
+        let curIdx = null, curDate = new Date(2026, 0, 1), selDateStr = null;
+        let pressTimer;
+
+        const save = () => {
+            config.startAddr = document.getElementById('start-addr')?.value || config.startAddr;
+            localStorage.setItem('pendler_cfg_2026', JSON.stringify(config));
+            render();
+        };
+
+        function showView(v) {
+            document.getElementById('view-main').classList.toggle('hidden', v !== 'main');
+            document.getElementById('view-settings').classList.toggle('hidden', v !== 'settings');
+            if(v === 'settings') renderSettings();
+        }
+
+        function renderSettings() {
+            document.getElementById('start-addr').value = config.startAddr;
+            document.getElementById('passengers-list').innerHTML = config.passengers.map((p, i) => `
+                <div class="bg-white p-8 rounded-[3rem] shadow-xl border-4 ${p.hidden ? 'border-dashed border-slate-300 opacity-75' : 'border-slate-200'} space-y-4">
+                    <input type="text" placeholder="Name" value="${p.name}" class="input-field" onchange="config.passengers[${i}].name=this.value;save()">
+                    <div class="flex justify-between pt-2">
+                        <button onclick="config.passengers.splice(${i},1);save();renderSettings()" class="text-red-600 font-black uppercase text-sm italic">🗑️ Entfernen</button>
+                        <button onclick="config.passengers[${i}].hidden=!config.passengers[${i}].hidden;save();renderSettings()" class="text-blue-600 font-black uppercase text-sm italic">${p.hidden ? '👁️ Einblenden' : '🚫 Ausblenden'}</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openCalendar(i) {
+            const visibleP = config.passengers.filter(p => !p.hidden);
+            const pId = visibleP[i].id;
+            curIdx = config.passengers.findIndex(p => p.id === pId);
+            document.getElementById('cal-user-title').innerText = config.passengers[curIdx].name || "MITFAHRER";
+            document.getElementById('calendar-modal').classList.remove('hidden');
+            renderCalendar();
+        }
+
+        function closeCalendar() { document.getElementById('calendar-modal').classList.add('hidden'); }
+        function changeMonth(d) { curDate.setMonth(curDate.getMonth() + d); renderCalendar(); }
+
+        function renderCalendar() {
+            const grid = document.getElementById('cal-grid'); grid.innerHTML = "";
+            const y = curDate.getFullYear(), m = curDate.getMonth();
+            document.getElementById('cal-month-title').innerText = new Intl.DateTimeFormat('de-DE', {month:'long', year:'numeric'}).format(curDate);
+            let offset = (new Date(y, m, 1).getDay() === 0) ? 6 : new Date(y, m, 1).getDay() - 1;
+            for(let i=0; i<offset; i++) grid.innerHTML += '<div></div>';
+            for(let d=1; d<=new Date(y, m+1, 0).getDate(); d++) {
+                const dStr = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                const ride = config.history.find(h => h.pid === config.passengers[curIdx].id && h.date === dStr);
+                const div = document.createElement('div');
+                
+                let extraClass = "";
+                if(ride?.typ === 'Urlaub') extraClass = "is-urlaub";
+                else if(ride?.typ === 'Krank') extraClass = "is-krank";
+                else if(ride) extraClass = "is-booked";
+
+                div.className = `cal-day shadow-lg ${new Date(y,m,d).getDay()===0?'is-sunday':''} ${extraClass} ${selDateStr===dStr?'is-selected':''}`;
+                let label = ride ? `<div class="day-label">${ride.typ === 'Hinfahrt & Rückfahrt' ? 'Ganzen Tag' : ride.typ}</div>` : '';
+                div.innerHTML = `<span>${d}</span>${label}`;
+
+                // Touch Events für langes Drücken
+                div.onmousedown = div.ontouchstart = (e) => {
+                    selDateStr = dStr;
+                    renderCalendar();
+                    document.getElementById('sel-date-text').innerText = `${String(d).padStart(2,'0')}.${String(m+1).padStart(2,'0')}.${y}`;
+                    pressTimer = window.setTimeout(() => {
+                        document.getElementById('special-menu').style.display = 'flex';
+                    }, 1000);
+                };
+                div.onmouseup = div.onmouseleave = div.ontouchend = () => clearTimeout(pressTimer);
+                
+                grid.appendChild(div);
+            }
+        }
+
+        function bookRide(typ, amt) {
+            if(!selDateStr) return;
+            config.history = config.history.filter(h => !(h.pid === config.passengers[curIdx].id && h.date === selDateStr));
+            if(typ) config.history.push({pid: config.passengers[curIdx].id, date: selDateStr, typ, amt, paid: false});
+            save(); renderCalendar();
+        }
+
+        function sendWAFromCalendar() {
+            const p = config.passengers[curIdx];
+            const openRides = config.history.filter(h => h.pid === p.id && !h.paid).sort((a,b) => a.date.localeCompare(b.date));
+            if(openRides.length === 0) return alert("Keine offenen Fahrten!");
+            
+            const daysMap = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+            const shortDays = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+            const wochentageStr = openRides.map(r => daysMap[new Date(r.date).getDay()]).join(",");
+            const anzahlTage = openRides.filter(r => r.amt > 0).length;
+            const summe = openRides.reduce((s, r) => s + r.amt, 0);
+
+            let msg = `*FAHRTENÜBERSICHT 2026 -*%0A(*Für ${p.name}* *Für Diese Woche*)%0A${wochentageStr}%0A%20%20%20%20%20%20%20%20%20%20%20%20%20%20%20(%20${anzahlTage}%20Tage%20)%0A%0A`;
+            
+            openRides.forEach(r => {
+                const dateFmt = r.date.split('-').reverse().join('.');
+                const dayName = shortDays[new Date(r.date).getDay()];
+                let label = r.typ === 'Hinfahrt & Rückfahrt' ? 'Ganzen Tag' : r.typ;
+                msg += `• ${dayName}_${dateFmt}: ${label} (${r.amt.toFixed(2)}€)%0A`;
+            });
+            msg += `%0A*GESAMT: ${summe.toFixed(2)}€*`;
+            window.open(`https://wa.me/?text=${msg}`);
+        }
+
+        function render() {
+            const visibleP = config.passengers.filter(p => !p.hidden);
+            document.getElementById('colleague-list').innerHTML = visibleP.map((p, i) => {
+                const openRides = config.history.filter(h => h.pid === p.id && !h.paid);
+                const sum = openRides.reduce((s, h) => s + h.amt, 0);
+                const isPaid = config.history.filter(h => h.pid === p.id).length > 0 && openRides.length === 0;
+                return `
+                <div class="bg-white p-10 rounded-[3rem] shadow-2xl border-b-[12px] border-slate-200 space-y-6">
+                    <div onclick="openCalendar(${i})" class="flex justify-between items-center active:scale-95 transition-all">
+                        <span class="font-black text-5xl text-slate-800 italic uppercase">${p.name || 'NEU'}</span>
+                        <span class="text-4xl font-black text-green-600 bg-green-50 px-6 py-2 rounded-2xl border-2 border-green-100">${sum.toFixed(2)}€</span>
+                    </div>
+                    <button onclick="const pid=${p.id}; config.history.forEach(h=>{if(h.pid===pid)h.paid=true});save()" class="w-full py-8 rounded-[2.5rem] ${isPaid ? 'bg-green-500 border-green-700' : 'bg-red-500 border-red-700'} text-white font-black text-3xl shadow-xl border-b-[8px] uppercase italic">
+                        ${isPaid ? 'BEZAHLT ✅' : 'OFFEN ⚠️'}
+                    </button>
+                </div>`;
+            }).join('');
+        }
+        function addPassenger() { config.passengers.push({id: Date.now(), name: '', hidden: false}); save(); renderSettings(); }
+        render();
+    </script>
+</body>
+</html>
